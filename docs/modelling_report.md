@@ -19,3 +19,21 @@ K=3 was selected because it produced the highest silhouette score (0.7000), indi
 |         2 | Premium High-Value Customers |              270 |             5.122 |               740.004 |                510.993 |                12.778 |
 
 Three customer segments were created using standardized customer activity, average order value and tenure.
+
+## Part B: Logistic Regression Baseline
+
+### No-refund baseline
+- Accuracy: 0.8938
+- Accuracy is misleading because refund requests are the minority class. Predicting no refund for every order can achieve high accuracy while detecting no refund cases.
+
+### Logistic regression test metrics
+|   Accuracy |   Precision |   Recall |   F1 Score |   ROC AUC |
+|-----------:|------------:|---------:|-----------:|----------:|
+|    0.73875 |    0.245902 | 0.705882 |   0.364742 |  0.791641 |
+
+### Confusion matrix
+Rows = actual classes; columns = predicted classes.
+|          |   Predicted 0 |   Predicted 1 |
+|:---------|--------------:|--------------:|
+| Actual 0 |           531 |           184 |
+| Actual 1 |            25 |            60 |
