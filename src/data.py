@@ -77,15 +77,15 @@ def write_audit_report(audit):
         f"- Columns: {audit['shape'][1]}",
         "",
         "## Column data types",
-        audit["dtypes"].to_string(),
+        audit["dtypes"].rename("Data Type").to_frame().to_markdown(),
         "",
         "## Missing values per column",
-        audit["missing"].to_string(),
+        audit["missing"].rename("Missing Count").to_frame().to_markdown(),
         "",
         f"## Fully duplicated rows: {audit['duplicates']}",
         "",
         "## Numeric descriptive statistics",
-        audit["describe"].to_string(),
+        audit["describe"].to_markdown(),
         ""
     ]
 
