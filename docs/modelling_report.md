@@ -254,3 +254,129 @@ Minimum Total Cost: ₹6,735
 The threshold of 0.2 was selected because it produced the lowest total cost. False negatives are more expensive than false positives.
 
 Limitation: The threshold was selected using the test-set cost comparison, so its estimated performance may be optimistic. A separate validation set would provide a more independent threshold selection.
+
+# Part B: Customer segments and the refund-risk model
+
+## Split
+|   refund_requested |   Training |   Testing |
+|-------------------:|-----------:|----------:|
+|                  0 |       2858 |       715 |
+|                  1 |        342 |        85 |
+
+## Baselines and the right metric
+- Always-no-refund test accuracy: 0.8938
+- Accuracy is a poor measure because refund requests are the minority class. A model predicting no refund for every order can achieve high accuracy while detecting none of the refund cases.
+
+### Logistic Regression confusion matrix
+|          |   Predicted 0 |   Predicted 1 |
+|:---------|--------------:|--------------:|
+| Actual 0 |           531 |           184 |
+| Actual 1 |            25 |            60 |
+
+## Ensembles and cross-validation
+| Model               |   Precision |   Recall |     F1 |   ROC AUC |   Training ROC AUC |   CV ROC AUC Mean |   CV ROC AUC Std |   Training-CV Gap |
+|:--------------------|------------:|---------:|-------:|----------:|-------------------:|------------------:|-----------------:|------------------:|
+| Logistic Regression |      0.2459 |   0.7059 | 0.3647 |    0.7916 |             0.7938 |            0.7649 |           0.0262 |            0.0289 |
+| Random Forest       |      1      |   0.1529 | 0.2653 |    0.7492 |             1      |            0.748  |           0.0162 |            0.252  |
+| XGBoost             |      0.7308 |   0.2235 | 0.3423 |    0.7473 |             0.991  |            0.7349 |           0.0076 |            0.2561 |
+
+### Overfitting assessment
+- **Logistic Regression:** training-CV gap = 0.0289. Small gap; limited evidence of overfitting.
+- **Random Forest:** training-CV gap = 0.2520. Large gap; suggests substantial overfitting.
+- **XGBoost:** training-CV gap = 0.2561. Large gap; suggests substantial overfitting.
+
+# Part B: Customer segments and the refund-risk model
+
+## Split
+|   refund_requested |   Training |   Testing |
+|-------------------:|-----------:|----------:|
+|                  0 |       2858 |       715 |
+|                  1 |        342 |        85 |
+
+## Baselines and the right metric
+- Always-no-refund test accuracy: 0.8938
+- Accuracy is a poor measure because refund requests are the minority class. A model predicting no refund for every order can achieve high accuracy while detecting none of the refund cases.
+
+### Logistic Regression confusion matrix
+|          |   Predicted 0 |   Predicted 1 |
+|:---------|--------------:|--------------:|
+| Actual 0 |           531 |           184 |
+| Actual 1 |            25 |            60 |
+
+## Ensembles and cross-validation
+| Model               |   Precision |   Recall |     F1 |   ROC AUC |   Training ROC AUC |   CV ROC AUC Mean |   CV ROC AUC Std |   Training-CV Gap |
+|:--------------------|------------:|---------:|-------:|----------:|-------------------:|------------------:|-----------------:|------------------:|
+| Logistic Regression |      0.2459 |   0.7059 | 0.3647 |    0.7916 |             0.7938 |            0.7649 |           0.0262 |            0.0289 |
+| Random Forest       |      1      |   0.1529 | 0.2653 |    0.7492 |             1      |            0.748  |           0.0162 |            0.252  |
+| XGBoost             |      0.7308 |   0.2235 | 0.3423 |    0.7473 |             0.991  |            0.7349 |           0.0076 |            0.2561 |
+
+### Overfitting assessment
+- **Logistic Regression:** training-CV gap = 0.0289. Small gap; limited evidence of overfitting.
+- **Random Forest:** training-CV gap = 0.2520. Large gap; suggests substantial overfitting.
+- **XGBoost:** training-CV gap = 0.2561. Large gap; suggests substantial overfitting.
+## Task 7: Regularization and Model Interpretation
+
+### Logistic Regression: L1 and L2 Regularization
+
+Both models were trained using the same training data and preprocessing pipeline with comparable regularization strength.
+
+| Metric | L2 Regularization | L1 Regularization |
+|---|---:|---:|
+| Exact zero coefficients | 0 | 8 |
+
+**Features removed by L1 regularization:**
+- `numeric__promised_eta_min`
+- `numeric__cuisine_category_North Indian`
+- `numeric__payment_mode_Wallet`
+- `categorical__segment_1`
+- `categorical__segment_2`
+- `categorical__distance_band_12-14 km`
+- `categorical__distance_band_2-4 km`
+- `categorical__distance_band_4-6 km`
+
+L2 retained non-zero coefficients for all features, while L1 reduced 8 coefficients to exactly zero. This demonstrates how L1 regularization can perform feature selection.
+
+### Random Forest: Top 10 Impurity Feature Importance
+
+| Feature | Impurity Importance |
+|---|---:|
+| `numeric__delay_ratio` | 0.114680 |
+| `numeric__delay_min` | 0.107646 |
+| `numeric__actual_delivery_min` | 0.091812 |
+| `numeric__restaurant_rating` | 0.060568 |
+| `numeric__value_per_item` | 0.053075 |
+| `numeric__customer_tenure_days` | 0.051432 |
+| `numeric__order_value_inr` | 0.050113 |
+| `numeric__avg_order_value_inr` | 0.047619 |
+| `numeric__delivery_distance_km` | 0.047565 |
+| `numeric__promised_eta_min` | 0.045247 |
+
+**Interpretation:** Delay ratio, delay minutes, and actual delivery time were the three most important features. These are sensible because delivery delays can influence customer dissatisfaction and refund requests.
+
+### Permutation Importance
+
+Permutation importance was calculated on the test set using ROC AUC scoring, with 10 repeats.
+
+| Feature | Mean Importance | Standard Deviation |
+|---|---:|---:|
+| `numeric__delay_ratio` | 0.037671 | 0.014802 |
+| `numeric__delay_min` | 0.032278 | 0.015459 |
+| `numeric__restaurant_rating` | 0.019677 | 0.009833 |
+| `numeric__actual_delivery_min` | 0.009450 | 0.006680 |
+| `numeric__avg_order_value_inr` | 0.007340 | 0.003997 |
+| `numeric__customer_tenure_days` | -0.001752 | 0.003823 |
+| `numeric__order_value_inr` | -0.001776 | 0.005009 |
+| `numeric__value_per_item` | -0.005469 | 0.005441 |
+| `numeric__promised_eta_min` | -0.006524 | 0.004914 |
+| `numeric__delivery_distance_km` | -0.007021 | 0.002562 |
+
+**No-signal features:** 
+- `numeric__customer_tenure_days`
+- `numeric__order_value_inr`
+- `numeric__value_per_item`
+- `numeric__promised_eta_min`
+- `numeric__delivery_distance_km`
+
+These features had negative mean permutation importance, indicating that shuffling them did not reduce test ROC AUC in this evaluation.
+
+**Overall interpretation:** Both impurity and permutation importance identified delivery-delay-related features as useful predictors. Permutation importance provides a test-set check of feature contribution, while impurity importance can be biased toward certain feature types. These results describe predictive associations and do not establish causation.

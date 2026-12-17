@@ -9,6 +9,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.inspection import permutation_importance
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -675,7 +676,7 @@ def main():
         champion_cv_score,
         rf_grid,
         xgb_random
-    ) = run_tuning(
+      ) = run_tuning(
         preprocessor,
         X_train,
         X_test,
@@ -684,6 +685,196 @@ def main():
         cv
     )
 
+    # =======================================================
+    # TASK 6: THRESHOLD SELECTION AND COST ANALYSIS
+    # =======================================================
+
+    print("\n" + "=" * 55)
+    print("TASK 6: THRESHOLD SELECTION AND COST ANALYSIS")
+    print("=" * 55)
+
+    probabilities = champion_model.predict_proba(X_test)[:, 1]
+
+    # Predict refund probabilities using the champion model
+    probabilities = champion_model.predict_proba(X_test)[:, 1]
+
+    thresholds = [0.2, 0.3, 0.4, 0.5]
+
+    FP_COST = 15
+    FN_COST = 120
+
+    threshold_results = []
+
+    for threshold in thresholds:
+
+        predictions = (probabilities >= threshold).astype(int)
+
+        tn = np.sum((y_test == 0) & (predictions == 0))
+        fp = np.sum((y_test == 0) & (predictions == 1))
+        fn = np.sum((y_test == 1) & (predictions == 0))
+        tp = np.sum((y_test == 1) & (predictions == 1))
+
+        precision = tp / (tp + fp) if (tp + fp) > 0 else 0
+        recall = tp / (tp + fn) if (tp + fn) > 0 else 0
+
+        f1 = (
+            2 * precision * recall / (precision + recall)
+            if (precision + recall) > 0 else 0
+        )
+
+        total_cost = (fp * FP_COST) + (fn * FN_COST)
+
+        threshold_results.append({
+            "threshold": threshold,
+            "TN": tn,
+            "FP": fp,
+            "FN": fn,
+            "TP": tp,
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+            "cost": total_cost
+        })
+
+    print("\nTHRESHOLD COMPARISON")
+
+    for result in threshold_results:
+        print(
+            f"\nThreshold: {result['threshold']}"
+            f"\nTN: {result['TN']} | FP: {result['FP']}"
+            f"\nFN: {result['FN']} | TP: {result['TP']}"
+            f"\nPrecision: {result['precision']:.4f}"
+            f"\nRecall: {result['recall']:.4f}"
+            f"\nF1 Score: {result['f1']:.4f}"
+            f"\nTotal Cost: Rs. {result['cost']}"
+        )
+
+    # Select threshold with the lowest total cost
+    best_threshold = min(
+        threshold_results,
+        key=lambda result: (result["cost"], -result["recall"])
+    )
+
+    RISK_THRESHOLD = best_threshold["threshold"]
+
+    print("\nSELECTED RISK THRESHOLD")
+    print("Champion Model:", champion_name)
+    print("Selected Threshold:", RISK_THRESHOLD)
+    print("Minimum Total Cost: Rs.", best_threshold["cost"])
+
+    # TASK 7: REGULARIZATION AND MODEL INTERPRETATION
+
+    print("\n" + "=" * 60)
+    print("TASK 7: REGULARIZATION AND MODEL INTERPRETATION")
+    print("=" * 60)
+
+       # Logistic Regression L2
+    l2_model = Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", LogisticRegression(
+            l1_ratio=0.0,
+            C=1.0,
+            class_weight="balanced",
+            max_iter=2000,
+            solver="lbfgs",
+            random_state=42
+        ))
+    ])
+
+    l2_model.fit(X_train, y_train)
+
+    # Logistic Regression L1
+    l1_model = Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", LogisticRegression(
+            l1_ratio=1.0,
+            C=1.0,
+            class_weight="balanced",
+            max_iter=2000,
+            solver="liblinear",
+            random_state=42
+        ))
+    ])
+
+    l1_model.fit(X_train, y_train)
+
+    feature_names = l2_model.named_steps["preprocessor"].get_feature_names_out()
+
+    l2_coefficients = l2_model.named_steps["classifier"].coef_[0]
+    l1_coefficients = l1_model.named_steps["classifier"].coef_[0]
+
+    l2_zero_count = int(np.sum(l2_coefficients == 0))
+    l1_zero_count = int(np.sum(l1_coefficients == 0))
+
+    removed_features = [
+        feature_names[i]
+        for i, coefficient in enumerate(l1_coefficients)
+        if coefficient == 0
+    ]
+
+    print("\nLOGISTIC REGRESSION REGULARIZATION")
+    print("L2 exact zero coefficients:", l2_zero_count)
+    print("L1 exact zero coefficients:", l1_zero_count)
+    print("Features removed by L1:", removed_features)
+
+    # Random Forest impurity importance
+    rf_best = rf_grid.best_estimator_
+    rf_classifier = rf_best.named_steps["classifier"]
+
+    rf_feature_names = rf_best.named_steps["preprocessor"].get_feature_names_out()
+    impurity_importances = rf_classifier.feature_importances_
+
+    top_indices = np.argsort(impurity_importances)[::-1][:10]
+
+    print("\nRANDOM FOREST TOP 10 IMPURITY IMPORTANCE")
+
+    top_features = []
+
+    for index in top_indices:
+        feature = rf_feature_names[index]
+        importance = impurity_importances[index]
+
+        top_features.append(feature)
+
+        print(f"{feature}: {importance:.6f}")
+
+    # Permutation importance on test set
+    X_test_transformed = rf_best.named_steps["preprocessor"].transform(X_test)
+
+    rf_permutation = permutation_importance(
+        rf_classifier,
+        X_test_transformed,
+        y_test,
+        scoring="roc_auc",
+        n_repeats=10,
+        random_state=42,
+        n_jobs=-1
+    )
+
+    permutation_results = []
+
+    for index, feature in enumerate(rf_feature_names):
+        if feature in top_features:
+            permutation_results.append({
+                "Feature": feature,
+                "Mean Importance": rf_permutation.importances_mean[index],
+                "Std": rf_permutation.importances_std[index]
+            })
+
+    permutation_df = pd.DataFrame(permutation_results)
+    permutation_df = permutation_df.sort_values(
+        by="Mean Importance",
+        ascending=False
+    )
+
+    print("\nPERMUTATION IMPORTANCE - TOP 10 FEATURES")
+    print(permutation_df.to_string(index=False))
+
+    no_signal_features = permutation_df[
+        permutation_df["Mean Importance"] <= 0
+    ]["Feature"].tolist()
+
+    print("\nNO-SIGNAL FEATURES:", no_signal_features)
 
 if __name__ == "__main__":
     main()
