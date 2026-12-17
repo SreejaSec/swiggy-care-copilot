@@ -20,7 +20,9 @@ from sklearn.metrics import (
 from sklearn.model_selection import (
     train_test_split,
     StratifiedKFold,
-    cross_val_score
+    cross_val_score,
+    GridSearchCV,
+    RandomizedSearchCV
 )
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
@@ -39,6 +41,7 @@ TEST_SIZE = 0.20
 
 
 def prepare_data():
+
     df = pd.read_csv(DATA_PATH)
 
     y = df["refund_requested"].astype(int)
@@ -53,10 +56,16 @@ def prepare_data():
         "membership_level"
     ]
 
-    X = df.drop(columns=excluded_columns, errors="ignore").copy()
+    X = df.drop(
+        columns=excluded_columns,
+        errors="ignore"
+    ).copy()
 
-    # Segment must be one-hot encoded as required
-    categorical_columns = ["segment", "distance_band"]
+    # Segment and distance band are categorical
+    categorical_columns = [
+        "segment",
+        "distance_band"
+    ]
 
     numeric_columns = [
         column for column in X.columns
@@ -92,10 +101,26 @@ def prepare_data():
         ("categorical", categorical_pipeline, categorical_columns)
     ])
 
-    return df, X_train, X_test, y_train, y_test, preprocessor
+    return (
+        df,
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        preprocessor
+    )
 
 
-def evaluate_model(name, model, X_train, X_test, y_train, y_test, cv):
+def evaluate_model(
+    name,
+    model,
+    X_train,
+    X_test,
+    y_train,
+    y_test,
+    cv
+):
+
     # Fit using training data only
     model.fit(X_train, y_train)
 
@@ -113,12 +138,20 @@ def evaluate_model(name, model, X_train, X_test, y_train, y_test, cv):
         "F1": f1_score(
             y_test, predictions, zero_division=0
         ),
-        "ROC AUC": roc_auc_score(y_test, probabilities)
+        "ROC AUC": roc_auc_score(
+            y_test, probabilities
+        )
     }
 
     # Training ROC AUC
-    train_probabilities = model.predict_proba(X_train)[:, 1]
-    training_auc = roc_auc_score(y_train, train_probabilities)
+    train_probabilities = model.predict_proba(
+        X_train
+    )[:, 1]
+
+    training_auc = roc_auc_score(
+        y_train,
+        train_probabilities
+    )
 
     # Five-fold stratified cross-validation
     cv_scores = cross_val_score(
@@ -139,6 +172,7 @@ def evaluate_model(name, model, X_train, X_test, y_train, y_test, cv):
     print("=" * 55)
 
     print("\nTEST METRICS")
+
     for metric, value in test_metrics.items():
         print(f"{metric}: {value:.4f}")
 
@@ -158,7 +192,247 @@ def evaluate_model(name, model, X_train, X_test, y_train, y_test, cv):
     }
 
 
+def run_tuning(
+    preprocessor,
+    X_train,
+    X_test,
+    y_train,
+    y_test,
+    cv
+):
+
+    print("\n" + "=" * 60)
+    print("PART B: TASK 5 - TUNING")
+    print("=" * 60)
+
+    # Average Precision is suitable for this imbalanced dataset
+    scoring_metric = "average_precision"
+
+    # --------------------------------------------------------
+    # 1. RANDOM FOREST - GRID SEARCH
+    # --------------------------------------------------------
+
+    rf_pipeline_tuning = Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", RandomForestClassifier(
+            oob_score=True,
+            bootstrap=True,
+            class_weight="balanced_subsample",
+            random_state=RANDOM_STATE,
+            n_jobs=-1
+        ))
+    ])
+
+    rf_param_grid = {
+        "classifier__n_estimators": [200, 300, 500],
+        "classifier__max_depth": [None, 8, 16],
+        "classifier__min_samples_split": [2, 5, 10]
+    }
+
+    rf_grid = GridSearchCV(
+        estimator=rf_pipeline_tuning,
+        param_grid=rf_param_grid,
+        scoring=scoring_metric,
+        cv=cv,
+        n_jobs=1,
+        refit=True,
+        verbose=1
+    )
+
+    print("\nTraining Random Forest GridSearchCV...")
+
+    rf_grid.fit(X_train, y_train)
+
+    best_rf = rf_grid.best_estimator_
+
+    rf_probabilities = best_rf.predict_proba(
+        X_test
+    )[:, 1]
+
+    rf_predictions = best_rf.predict(X_test)
+
+    print("\nRANDOM FOREST GRID SEARCH RESULTS")
+
+    print(
+        "Parameter combinations:",
+        len(rf_grid.cv_results_["params"])
+    )
+
+    print("Best parameters:", rf_grid.best_params_)
+
+    print(
+        "Best CV Average Precision:",
+        round(rf_grid.best_score_, 4)
+    )
+
+    print(
+        "Test Precision:",
+        round(precision_score(
+            y_test, rf_predictions, zero_division=0
+        ), 4)
+    )
+
+    print(
+        "Test Recall:",
+        round(recall_score(
+            y_test, rf_predictions, zero_division=0
+        ), 4)
+    )
+
+    print(
+        "Test F1:",
+        round(f1_score(
+            y_test, rf_predictions, zero_division=0
+        ), 4)
+    )
+
+    print(
+        "Test ROC AUC:",
+        round(roc_auc_score(
+            y_test, rf_probabilities
+        ), 4)
+    )
+
+    # --------------------------------------------------------
+    # 2. XGBOOST - RANDOMIZED SEARCH
+    # --------------------------------------------------------
+
+    xgb_pipeline_tuning = Pipeline([
+        ("preprocessor", preprocessor),
+        ("classifier", XGBClassifier(
+            objective="binary:logistic",
+            eval_metric="logloss",
+            random_state=RANDOM_STATE,
+            n_jobs=-1
+        ))
+    ])
+
+    xgb_param_distributions = {
+        "classifier__n_estimators": [200, 300, 500],
+        "classifier__max_depth": [3, 4, 5, 6],
+        "classifier__learning_rate": [0.02, 0.05, 0.1],
+        "classifier__subsample": [0.7, 0.8, 1.0],
+        "classifier__colsample_bytree": [0.7, 0.8, 1.0],
+        "classifier__min_child_weight": [1, 3, 5]
+    }
+
+    xgb_random = RandomizedSearchCV(
+        estimator=xgb_pipeline_tuning,
+        param_distributions=xgb_param_distributions,
+        n_iter=12,
+        scoring=scoring_metric,
+        cv=cv,
+        random_state=RANDOM_STATE,
+        n_jobs=1,
+        refit=True,
+        verbose=1
+    )
+
+    print("\nTraining XGBoost RandomizedSearchCV...")
+
+    xgb_random.fit(X_train, y_train)
+
+    best_xgb = xgb_random.best_estimator_
+
+    xgb_probabilities = best_xgb.predict_proba(
+        X_test
+    )[:, 1]
+
+    xgb_predictions = best_xgb.predict(X_test)
+
+    print("\nXGBOOST RANDOMIZED SEARCH RESULTS")
+
+    print("Parameter combinations evaluated:", 12)
+
+    print("Best parameters:", xgb_random.best_params_)
+
+    print(
+        "Best CV Average Precision:",
+        round(xgb_random.best_score_, 4)
+    )
+
+    print(
+        "Test Precision:",
+        round(precision_score(
+            y_test, xgb_predictions, zero_division=0
+        ), 4)
+    )
+
+    print(
+        "Test Recall:",
+        round(recall_score(
+            y_test, xgb_predictions, zero_division=0
+        ), 4)
+    )
+
+    print(
+        "Test F1:",
+        round(f1_score(
+            y_test, xgb_predictions, zero_division=0
+        ), 4)
+    )
+
+    print(
+        "Test ROC AUC:",
+        round(roc_auc_score(
+            y_test, xgb_probabilities
+        ), 4)
+    )
+
+    # --------------------------------------------------------
+    # 3. SELECT CHAMPION USING CV SCORE
+    # --------------------------------------------------------
+
+    print("\nTUNED MODEL COMPARISON")
+
+    print(
+        "Random Forest CV Average Precision:",
+        round(rf_grid.best_score_, 4)
+    )
+
+    print(
+        "XGBoost CV Average Precision:",
+        round(xgb_random.best_score_, 4)
+    )
+
+    # Champion is selected using CV score, not test metrics
+    if rf_grid.best_score_ >= xgb_random.best_score_:
+
+        champion_model = best_rf
+        champion_name = "Random Forest"
+        champion_cv_score = rf_grid.best_score_
+
+    else:
+
+        champion_model = best_xgb
+        champion_name = "XGBoost"
+        champion_cv_score = xgb_random.best_score_
+
+    print("\nCHAMPION MODEL")
+
+    print(
+        "Selected using 5-fold CV Average Precision:",
+        champion_name
+    )
+
+    print(
+        "Champion CV Average Precision:",
+        round(champion_cv_score, 4)
+    )
+
+    print("\nTask 5 completed.")
+
+    return (
+        champion_model,
+        champion_name,
+        champion_cv_score,
+        rf_grid,
+        xgb_random
+    )
+
+
 def main():
+
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
@@ -174,6 +448,7 @@ def main():
     print("\nPART B: CUSTOMER SEGMENTS AND THE REFUND-RISK MODEL")
 
     print("\nSPLIT SUMMARY")
+
     print("Total orders:", len(df))
     print("Training rows:", len(X_train))
     print("Testing rows:", len(X_test))
@@ -189,7 +464,10 @@ def main():
     print(split_counts)
 
     # Task 3: Always predict no refund
-    baseline_predictions = np.zeros(len(y_test), dtype=int)
+    baseline_predictions = np.zeros(
+        len(y_test),
+        dtype=int
+    )
 
     baseline_accuracy = accuracy_score(
         y_test,
@@ -257,6 +535,7 @@ def main():
     ]
 
     for name, model in models:
+
         result = evaluate_model(
             name,
             model,
@@ -269,8 +548,9 @@ def main():
 
         results.append(result)
 
-        # Save the fitted untuned baseline model
+        # Save fitted untuned baseline models
         if name == "Random Forest":
+
             joblib.dump(
                 model,
                 MODELS_DIR / "random_forest_baseline.pkl"
@@ -280,15 +560,20 @@ def main():
                 model.named_steps["classifier"].oob_score_
             )
 
-            print("\nRANDOM FOREST OOB SCORE:", round(oob_score, 4))
+            print(
+                "\nRANDOM FOREST OOB SCORE:",
+                round(oob_score, 4)
+            )
 
         elif name == "Logistic Regression":
+
             joblib.dump(
                 model,
                 MODELS_DIR / "logistic_regression_baseline.pkl"
             )
 
         elif name == "XGBoost":
+
             joblib.dump(
                 model,
                 MODELS_DIR / "xgboost_baseline.pkl"
@@ -300,7 +585,7 @@ def main():
     print("\nCOMBINED MODEL COMPARISON")
     print(comparison.round(4).to_string(index=False))
 
-    # Logistic regression confusion matrix
+    # Logistic Regression confusion matrix
     logistic_predictions = logistic_regression.predict(X_test)
 
     logistic_matrix = confusion_matrix(
@@ -321,21 +606,30 @@ def main():
     overfitting_lines = []
 
     for result in results:
+
         gap = result["Training-CV Gap"]
 
         if gap > 0.10:
-            observation = "Large gap; suggests substantial overfitting."
+            observation = (
+                "Large gap; suggests substantial overfitting."
+            )
+
         elif gap > 0.05:
-            observation = "Moderate gap; suggests some overfitting."
+            observation = (
+                "Moderate gap; suggests some overfitting."
+            )
+
         else:
-            observation = "Small gap; limited evidence of overfitting."
+            observation = (
+                "Small gap; limited evidence of overfitting."
+            )
 
         overfitting_lines.append(
             f"- **{result['Model']}:** training-CV gap "
             f"= {gap:.4f}. {observation}"
         )
 
-    # Report content
+    # Report content for Tasks 1-4
     report = [
         "\n# Part B: Customer segments and the refund-risk model",
         "\n## Split",
@@ -356,7 +650,12 @@ def main():
         *overfitting_lines
     ]
 
-    with open(REPORT_PATH, "a", encoding="utf-8") as file:
+    with open(
+        REPORT_PATH,
+        "a",
+        encoding="utf-8"
+    ) as file:
+
         file.write("\n".join(report) + "\n")
 
     print("\nSAVED BASELINE MODELS")
@@ -365,6 +664,25 @@ def main():
     print("XGBoost")
 
     print("\nUPDATED REPORT:", REPORT_PATH)
+
+    # --------------------------------------------------------
+    # PART B - TASK 5: TUNING
+    # --------------------------------------------------------
+
+    (
+        champion_model,
+        champion_name,
+        champion_cv_score,
+        rf_grid,
+        xgb_random
+    ) = run_tuning(
+        preprocessor,
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        cv
+    )
 
 
 if __name__ == "__main__":
