@@ -37,3 +37,18 @@ Rows = actual classes; columns = predicted classes.
 |:---------|--------------:|--------------:|
 | Actual 0 |           531 |           184 |
 | Actual 1 |            25 |            60 |
+
+## Part B: Random Forest and XGBoost
+
+### Model comparison
+| Model         |   Accuracy |   Precision |   Recall |     F1 |   ROC AUC |   Training ROC AUC |   CV ROC AUC Mean |   CV ROC AUC Std |   Training-CV Gap |
+|:--------------|-----------:|------------:|---------:|-------:|----------:|-------------------:|------------------:|-----------------:|------------------:|
+| RANDOM FOREST |     0.91   |      1      |   0.1529 | 0.2653 |    0.7478 |              1     |            0.7471 |           0.0157 |            0.2529 |
+| XGBOOST       |     0.9088 |      0.7308 |   0.2235 | 0.3423 |    0.7473 |              0.991 |            0.7349 |           0.0076 |            0.2561 |
+
+### Random Forest OOB score
+- OOB score: 0.9012
+
+### Cross-validation method
+- Used 5-fold StratifiedKFold with shuffle=True and random_state=42. ROC AUC was used as the cross-validation scoring metric.
+- The training-CV gap is training ROC AUC minus mean cross-validation ROC AUC. A larger positive gap can indicate overfitting.
