@@ -876,5 +876,141 @@ def main():
 
     print("\nNO-SIGNAL FEATURES:", no_signal_features)
 
+
+
+    # ============================================================
+    # TASK 8: FAIRNESS ANALYSIS
+    # ============================================================
+
+    print("\n" + "=" * 60)
+    print("TASK 8: FAIRNESS ANALYSIS")
+    print("=" * 60)
+
+    # Predict refund risk using the selected threshold
+    fairness_probabilities = champion_model.predict_proba(X_test)[:, 1]
+
+    fairness_predictions = (
+        fairness_probabilities >= RISK_THRESHOLD
+    ).astype(int)
+
+    # Keep original city tier and actual refund labels
+    fairness_df = pd.DataFrame({
+        "city_tier": np.where(
+    df.loc[X_test.index, "city_tier_Metro"].values == 1,
+    "Metro",
+    "Tier-2"
+),
+        "actual": y_test,
+        "predicted": fairness_predictions
+    })
+
+    fairness_results = []
+
+    for group in ["Metro", "Tier-2"]:
+
+        group_data = fairness_df[
+            fairness_df["city_tier"] == group
+        ]
+
+        actual = group_data["actual"]
+        predicted = group_data["predicted"]
+
+        tp = ((actual == 1) & (predicted == 1)).sum()
+        fp = ((actual == 0) & (predicted == 1)).sum()
+        fn = ((actual == 1) & (predicted == 0)).sum()
+
+        sample_size = len(group_data)
+        positive_cases = int(actual.sum())
+
+        risky_share = predicted.mean() if sample_size else 0
+        recall = tp / (tp + fn) if (tp + fn) else 0
+        precision = tp / (tp + fp) if (tp + fp) else 0
+
+        fairness_results.append({
+            "City Tier": group,
+            "Sample Size": sample_size,
+            "Positive Cases": positive_cases,
+            "Risky Share": risky_share,
+            "Recall": recall,
+            "Precision": precision
+        })
+
+    fairness_table = pd.DataFrame(fairness_results)
+
+    print(f"\nRisk threshold: {RISK_THRESHOLD}")
+    print("\nFAIRNESS METRICS")
+    print(fairness_table.to_string(index=False))
+
+    # Calculate absolute gaps between Metro and Tier-2
+    metro = fairness_table[
+        fairness_table["City Tier"] == "Metro"
+    ].iloc[0]
+
+    tier2 = fairness_table[
+        fairness_table["City Tier"] == "Tier-2"
+    ].iloc[0]
+
+    print("\nABSOLUTE GAPS BETWEEN GROUPS")
+
+    gap_results = {}
+
+    for metric in ["Risky Share", "Recall", "Precision"]:
+        gap = abs(metro[metric] - tier2[metric])
+        gap_results[metric] = gap
+        print(f"{metric} gap: {gap:.4f}")
+
+    # Append results to modelling report
+    with open("docs/modelling_report.md", "a", encoding="utf-8") as report:
+
+        report.write("\n\n### Task 8: Fairness Analysis\n\n")
+
+        report.write(
+            f"Fairness metrics were evaluated on the test set "
+            f"using the champion model ({champion_name}) "
+            f"at a risk threshold of {RISK_THRESHOLD}.\n\n"
+        )
+
+        report.write(
+            "| City Tier | Sample Size | Positive Cases | "
+            "Risky Share | Recall | Precision |\n"
+        )
+        report.write(
+            "|---|---:|---:|---:|---:|---:|\n"
+        )
+
+        for _, row in fairness_table.iterrows():
+            report.write(
+                f"| {row['City Tier']} "
+                f"| {int(row['Sample Size'])} "
+                f"| {int(row['Positive Cases'])} "
+                f"| {row['Risky Share']:.4f} "
+                f"| {row['Recall']:.4f} "
+                f"| {row['Precision']:.4f} |\n"
+            )
+
+        report.write("\n**Absolute gaps between groups:**\n\n")
+
+        for metric, gap in gap_results.items():
+            report.write(f"- {metric}: {gap:.4f}\n")
+
+        report.write(
+            "\n**Fairness interpretation:** The subgroup metrics "
+            "should be compared to identify differences in risk "
+            "flagging and refund detection. The Tier-2 group has "
+            "a relatively small number of positive refund cases, "
+            "so its metrics should be interpreted cautiously "
+            "and considered indicative rather than conclusive.\n\n"
+        )
+
+        report.write(
+            "**Potential mitigation:** Improve representation "
+            "of underrepresented groups in training data, "
+            "investigate differences in error rates, and monitor "
+            "subgroup performance regularly before deployment.\n"
+        )
+
+    print("\nTask 8 fairness results appended to modelling_report.md")
+
+
 if __name__ == "__main__":
     main()
