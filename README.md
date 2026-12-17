@@ -60,3 +60,5 @@ swiggy-care-copilot/
 - Python: 3.13.1
 - NumPy: 2.5.5
 - Pandas: 3.1.2
+- Scikit-learn: 1.10.0
+- XGBoost: 3.4.1
