@@ -579,7 +579,17 @@ def main():
                 model,
                 MODELS_DIR / "xgboost_baseline.pkl"
             )
+    # ============================================================
+    # TASK 9: MODEL VERSIONING
+    # ============================================================
 
+    # Save the best untuned baseline model as model_v1.pkl
+    joblib.dump(
+        logistic_regression,
+        MODELS_DIR / "model_v1.pkl"
+    )
+
+    print("\nSaved baseline model: models/model_v1.pkl")
     # Combined comparison table
     comparison = pd.DataFrame(results)
 
@@ -684,6 +694,13 @@ def main():
         y_test,
         cv
     )
+    # Save the tuned champion model as model_v2.pkl
+    joblib.dump(
+        champion_model,
+        MODELS_DIR / "model_v2.pkl"
+    )
+
+    print("\nSaved champion model: models/model_v2.pkl")
 
     # =======================================================
     # TASK 6: THRESHOLD SELECTION AND COST ANALYSIS

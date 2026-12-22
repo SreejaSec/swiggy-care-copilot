@@ -459,3 +459,53 @@ Fairness metrics were evaluated on the test set using the champion model (XGBoos
 **Fairness interpretation:** The subgroup metrics should be compared to identify differences in risk flagging and refund detection. The Tier-2 group has a relatively small number of positive refund cases, so its metrics should be interpreted cautiously and considered indicative rather than conclusive.
 
 **Potential mitigation:** Improve representation of underrepresented groups in training data, investigate differences in error rates, and monitor subgroup performance regularly before deployment.
+
+# Part B: Customer segments and the refund-risk model
+
+## Split
+|   refund_requested |   Training |   Testing |
+|-------------------:|-----------:|----------:|
+|                  0 |       2858 |       715 |
+|                  1 |        342 |        85 |
+
+## Baselines and the right metric
+- Always-no-refund test accuracy: 0.8938
+- Accuracy is a poor measure because refund requests are the minority class. A model predicting no refund for every order can achieve high accuracy while detecting none of the refund cases.
+
+### Logistic Regression confusion matrix
+|          |   Predicted 0 |   Predicted 1 |
+|:---------|--------------:|--------------:|
+| Actual 0 |           531 |           184 |
+| Actual 1 |            25 |            60 |
+
+## Ensembles and cross-validation
+| Model               |   Precision |   Recall |     F1 |   ROC AUC |   Training ROC AUC |   CV ROC AUC Mean |   CV ROC AUC Std |   Training-CV Gap |
+|:--------------------|------------:|---------:|-------:|----------:|-------------------:|------------------:|-----------------:|------------------:|
+| Logistic Regression |      0.2459 |   0.7059 | 0.3647 |    0.7916 |             0.7938 |            0.7649 |           0.0262 |            0.0289 |
+| Random Forest       |      1      |   0.1529 | 0.2653 |    0.7492 |             1      |            0.748  |           0.0162 |            0.252  |
+| XGBoost             |      0.7308 |   0.2235 | 0.3423 |    0.7473 |             0.991  |            0.7349 |           0.0076 |            0.2561 |
+
+### Overfitting assessment
+- **Logistic Regression:** training-CV gap = 0.0289. Small gap; limited evidence of overfitting.
+- **Random Forest:** training-CV gap = 0.2520. Large gap; suggests substantial overfitting.
+- **XGBoost:** training-CV gap = 0.2561. Large gap; suggests substantial overfitting.
+
+
+### Task 8: Fairness Analysis
+
+Fairness metrics were evaluated on the test set using the champion model (XGBoost) at a risk threshold of 0.2.
+
+| City Tier | Sample Size | Positive Cases | Risky Share | Recall | Precision |
+|---|---:|---:|---:|---:|---:|
+| Metro | 634 | 67 | 0.1215 | 0.4328 | 0.3766 |
+| Tier-2 | 166 | 18 | 0.2048 | 0.5000 | 0.2647 |
+
+**Absolute gaps between groups:**
+
+- Risky Share: 0.0834
+- Recall: 0.0672
+- Precision: 0.1119
+
+**Fairness interpretation:** The subgroup metrics should be compared to identify differences in risk flagging and refund detection. The Tier-2 group has a relatively small number of positive refund cases, so its metrics should be interpreted cautiously and considered indicative rather than conclusive.
+
+**Potential mitigation:** Improve representation of underrepresented groups in training data, investigate differences in error rates, and monitor subgroup performance regularly before deployment.
