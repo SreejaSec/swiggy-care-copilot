@@ -2,97 +2,303 @@
 
 ## Overview
 
-Swiggy Care Copilot is an AI/ML-based customer support project designed to predict refund risk, classify customer support tickets, and answer questions using company policy documents.
+Swiggy Care Copilot is an AI/ML-based customer support project designed to predict refund risk, classify customer support tickets, retrieve relevant company policies, and assist customer-care agents through an integrated agent with tools and conversation memory.
 
-The project uses synthetic order and support ticket data for development and evaluation.
+The project demonstrates an end-to-end machine learning and NLP workflow using synthetic order and support ticket data.
+
+### Main capabilities
+
+- **Refund-risk prediction:** Identifies orders that may require additional attention.
+- **Customer segmentation:** Groups customers based on their ordering behaviour.
+- **Ticket classification:** Classifies incoming support tickets into relevant categories.
+- **Policy retrieval:** Retrieves relevant policy sections using semantic similarity.
+- **Care agent:** Combines order lookup, refund-risk prediction, policy retrieval, and conversation memory.
+- **REST API:** Exposes the project functionality through FastAPI endpoints.
+
+**Data note:** This project uses synthetic data. It does not use actual Swiggy customer or operational data.
+
+---
 
 ## Setup
 
-1. Clone or download this repository.
-2. Open the project folder in a terminal.
-3. Create and activate a virtual environment:
+### Prerequisites
 
-```bash
+- Python 3.13.1
+- Git
+- Internet connection for installing dependencies and downloading pretrained sentence-embedding model weights
+
+### Installation
+
+1. Clone the repository:
+
+```powershell
+git clone https://github.com/SreejaSec/swiggy-care-copilot.git
+```
+
+2. Navigate to the project directory:
+
+```powershell
+cd swiggy-care-copilot
+```
+
+3. Create a virtual environment:
+
+```powershell
 python -m venv venv
+```
+
+4. Activate the virtual environment:
+
+```powershell
 venv\Scripts\activate
 ```
 
-4. Install dependencies:
+5. Install the dependencies:
 
-```bash
+```powershell
 pip install -r requirements.txt
 ```
 
+---
+
 ## How to reproduce
 
-Run the following commands from the project root:
+Run the following commands from the project root in the listed order.
 
-```bash
+### Part A: Data audit, cleaning, EDA and feature engineering
+
+Generate the synthetic datasets:
+
+```powershell
 python src/generate_data.py
+```
+
+Audit and clean the order data:
+
+```powershell
 python src/data.py
+```
+
+Perform exploratory data analysis:
+
+```powershell
 python src/eda.py
+```
+
+Generate engineered features:
+
+```powershell
 python src/features.py
 ```
 
-These commands generate synthetic data, audit and clean the orders, perform exploratory data analysis, and create engineered features.
+### Part B: Customer segmentation and refund-risk modelling
 
-Additional model training, ticket classification, policy retrieval, and API execution steps are documented in the corresponding source files and reports.
+Perform customer segmentation:
 
-## Run the API
+```powershell
+python src/segments.py
+```
 
-Start the application:
+Create the stratified train-test split:
 
-```bash
+```powershell
+python src/split_data.py
+```
+
+Train the baseline models:
+
+```powershell
+python src/train_baselines.py
+```
+
+Train the advanced models and perform cross-validation:
+
+```powershell
+python src/train_advanced.py
+```
+
+Run the main model selection, tuning, threshold analysis, interpretation and fairness workflow:
+
+```powershell
+python src/train.py
+```
+
+### Part C: Support ticket classification
+
+Train the TF-IDF Logistic Regression classifier:
+
+```powershell
+python src/train_ticket_classifier.py
+```
+
+Train the sentence-embedding MLP classifier:
+
+```powershell
+python src/train_ticket_mlp.py
+```
+
+### Part D: Policy retrieval and evaluation
+
+Build and save the policy section embedding store:
+
+```powershell
+python -c "from src.rag import run_task3; run_task3()"
+```
+
+Evaluate policy retrieval:
+
+```powershell
+python src/rag.py
+```
+
+The sentence-embedding workflow downloads pretrained model weights and may take longer during its first execution.
+
+### Part E: Care agent, tools and memory
+
+The care agent integrates order lookup, compensation calculation, refund-risk prediction, policy search, and conversation memory.
+
+The implementation is available in:
+
+- `src/tools.py`
+- `src/agent.py`
+- `src/memory.py`
+- `src/llm.py`
+
+The agent scenarios and memory tests can be executed using:
+
+```powershell
+python -m pytest tests/test_agent_memory_session.py tests/test_agent_scenarios.py -v
+```
+
+### Part F: API and testing
+
+Start the FastAPI application:
+
+```powershell
 python -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
 
+Open the interactive API documentation in a browser:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+Run the automated test suite from another terminal:
+
+```powershell
+python -m pytest -v
+```
+
+---
+
+## API endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Checks API and model health. |
+| POST | `/predict-risk` | Predicts refund risk for an order. |
+| POST | `/triage` | Classifies a customer support ticket. |
+| POST | `/ask` | Processes customer messages using the care agent and session memory. |
+
+API request and response examples, validation tests, and response timings are documented in `docs/api_log.md`.
+
+---
 
 ## Repository layout
 
 ```text
 swiggy-care-copilot/
+│
 ├── data/
 │   ├── raw/
 │   └── processed/
+│
 ├── docs/
-├── notebooks/
-├── src/
-├── tests/
+│   ├── data_audit.md
+│   ├── eda_findings.md
+│   ├── modelling_report.md
+│   ├── text_report.md
+│   ├── rag_report.md
+│   ├── agent_report.md
+│   └── api_log.md
+│
 ├── models/
+│   ├── model_v1.pkl
+│   ├── model_v2.pkl
+│   ├── model_registry.md
+│   └── other trained model artifacts
+│
+├── notebooks/
+│
 ├── prompts/
+│   └── system_prompt.md
+│
 ├── reports/
+│   └── batch_predictions.csv
+│
+├── src/
+│   ├── data.py
+│   ├── eda.py
+│   ├── features.py
+│   ├── generate_data.py
+│   ├── segments.py
+│   ├── split_data.py
+│   ├── train_baselines.py
+│   ├── train_advanced.py
+│   ├── train.py
+│   ├── predict.py
+│   ├── train_ticket_classifier.py
+│   ├── train_ticket_mlp.py
+│   ├── text.py
+│   ├── rag.py
+│   ├── tools.py
+│   ├── agent.py
+│   ├── memory.py
+│   └── llm.py
+│
+├── tests/
+│   ├── test_api.py
+│   ├── test_agent_memory_session.py
+│   └── test_agent_scenarios.py
+│
 ├── app.py
 ├── requirements.txt
+├── .gitignore
 └── README.md
 ```
-
-## Versions used
-
-- Python: 3.13.1
-- NumPy: 2.5.5
-- Pandas: 3.1.2
-- Scikit-learn: 1.10.0
-- XGBoost: 3.4.1
 
 ---
 
 # Results summary
 
-The project combines refund-risk prediction, customer support ticket classification, and policy-based retrieval.
+The project combines refund-risk prediction, customer support ticket classification, policy retrieval, and an integrated customer-care agent.
 
 | Component | Selected model / approach | Evaluation result |
 |---|---|---|
+| Part B: Customer segmentation | K-Means | 3 segments; silhouette score 0.700049 |
 | Part B: Refund-risk prediction | XGBoost | 5-fold CV Average Precision: 0.3908 |
-| Part C: Ticket classification | Sentence-embedding MLP | Macro-F1: 0.9722 |
+| Part C: Ticket classification | Sentence-embedding MLP | Test macro-F1: 0.9722 |
+| Part C: Baseline ticket classification | TF-IDF Logistic Regression | Test macro-F1: 0.9554 |
 | Part D: Policy retrieval | Section-based semantic retrieval | Hit@1: 83.33%; Hit@3: 91.67% |
 
-Additional evaluation details:
+### Additional evaluation findings
 
-- The ticket MLP correctly classified 175 of 180 test tickets.
-- The TF-IDF Logistic Regression baseline achieved macro-F1 of 0.9554.
-- The policy retrieval system correctly retrieved the expected policy at rank 1 for 10 of 12 evaluation questions and within the top 3 for 11 of 12 questions.
+- The ticket classification MLP correctly classified 175 of 180 test tickets.
+- The TF-IDF Logistic Regression baseline correctly classified 172 of 180 test tickets.
+- The policy retrieval system retrieved the expected policy at rank 1 for 10 of 12 evaluation questions and within the top 3 for 11 of 12 questions.
 - The refund-risk model uses a classification threshold of 0.20.
+- The policy retrieval system returned the configured refusal response for all 3 out-of-scope test questions.
 
-See `docs/modelling_report.md`, `docs/text_report.md`, and `docs/rag_report.md` for detailed evaluation results.
+Detailed results are available in:
+
+- `docs/modelling_report.md`
+- `docs/text_report.md`
+- `docs/rag_report.md`
+- `docs/agent_report.md`
+- `docs/api_log.md`
+
+---
 
 # Model card
 
@@ -101,10 +307,10 @@ See `docs/modelling_report.md`, `docs/text_report.md`, and `docs/rag_report.md` 
 Swiggy Care Copilot contains three main ML/NLP components:
 
 1. Refund-risk prediction using an XGBoost classifier.
-2. Customer ticket classification using a sentence-embedding MLP.
+2. Customer support ticket classification using a sentence-embedding MLP.
 3. Policy retrieval using semantic similarity over policy sections.
 
-The components are integrated into a customer-care agent with tools and conversation memory.
+These components are integrated into a customer-care agent with tools and conversation memory.
 
 ## Intended use
 
@@ -121,7 +327,7 @@ It is not intended to make autonomous refund approvals, denials, or other conseq
 
 The project uses synthetic order and customer-support ticket data.
 
-The data is suitable for demonstrating the ML pipeline, but it does not establish that the models will perform similarly on real customer data.
+The data is suitable for demonstrating the machine learning pipeline, but it does not establish that the models will perform similarly on real customer data.
 
 ## Performance metrics
 
@@ -129,9 +335,9 @@ The data is suitable for demonstrating the ML pipeline, but it does not establis
 - Ticket classification MLP: test macro-F1 0.9722.
 - Policy retrieval: Hit@1 83.33%, Hit@3 91.67%.
 
-The refund-risk model's training ROC AUC is 0.9910, compared with a cross-validation ROC AUC mean of 0.7349. The resulting training-CV gap of 0.2561 indicates substantial overfitting.
+The refund-risk model's training ROC AUC is 0.9910, compared with a cross-validation ROC AUC mean of 0.7349.
 
-Therefore, its evaluation results should not be interpreted as evidence of production readiness.
+The resulting training-CV gap of 0.2561 indicates substantial overfitting. Therefore, its evaluation results should not be interpreted as evidence of production readiness.
 
 ## Fairness findings
 
@@ -151,7 +357,9 @@ Absolute gaps:
 - Recall: 0.0672
 - Precision: 0.1119
 
-The Tier-2 group has fewer positive cases, so its metrics should be interpreted cautiously. This analysis covers city tier only and does not establish fairness across all potentially relevant customer groups.
+The Tier-2 group has fewer positive cases, so its metrics should be interpreted cautiously.
+
+This analysis covers city tier only and does not establish fairness across all potentially relevant customer groups.
 
 Potential mitigation includes improving subgroup representation, investigating error-rate differences, and monitoring subgroup performance.
 
@@ -170,7 +378,11 @@ Potential mitigation includes improving subgroup representation, investigating e
 
 A high-risk prediction is a prioritisation signal, not a final decision.
 
-A human customer-care agent must review relevant order details and applicable policies before making a refund or compensation decision. The system must not automatically deny a refund based only on the predicted risk score.
+A human customer-care agent must review relevant order details and applicable policies before making a refund or compensation decision.
+
+The system must not automatically deny a refund based only on the predicted risk score.
+
+---
 
 # Monitoring and retraining
 
@@ -184,7 +396,11 @@ The following are proposed monitoring signals and operational triggers. They are
 | Model performance | Average Precision or ticket macro-F1 falls by more than 0.05 from its evaluation baseline | Review labelled examples and retrain if justified. |
 | Subgroup performance | A material increase in city-tier recall or precision gaps | Investigate subgroup errors and assess mitigation. |
 
-Retraining should be performed only after reviewing data quality, distribution changes, model performance, and subgroup outcomes. A new model version should be evaluated before replacing the existing version.
+Retraining should be performed only after reviewing data quality, distribution changes, model performance, and subgroup outcomes.
+
+A new model version should be evaluated before replacing the existing version.
+
+---
 
 # Versioning
 
@@ -215,9 +431,13 @@ Git should continue to track source code, documentation, configuration, and DVC 
 
 ## Why code alone is insufficient
 
-Reproducing a trained model requires more than the source code. The exact training data version, preprocessing steps, feature definitions, random seeds, dependency versions, and model configuration can all affect the result.
+Reproducing a trained model requires more than the source code.
+
+The exact training data version, preprocessing steps, feature definitions, random seeds, dependency versions, and model configuration can all affect the result.
 
 If the training dataset changes, running the same code may produce a different model. Data and model versioning help maintain reproducibility and traceability.
+
+---
 
 # Responsible AI checklist
 
@@ -233,3 +453,38 @@ If the training dataset changes, running the same code may produce a different m
 | Monitoring and retraining plan | Met | Proposed monitoring signals and retraining triggers are documented in this README; live monitoring is not implemented. |
 
 These checklist statuses describe the current educational prototype and should be reassessed before any real-world deployment.
+
+---
+
+## Dependency versions
+
+The project dependencies are pinned in `requirements.txt`.
+
+Python version used: **3.13.1**
+
+The dependency versions include:
+
+- NumPy: 2.5.5
+- Pandas: 3.1.2
+- Tabulate: 0.10.0
+- Scikit-learn: 1.10.0
+- XGBoost: 3.4.1
+- FastAPI: 0.168.4
+- Uvicorn: 0.58.0
+- Pydantic: 2.14.4
+- Sentence Transformers: 6.3.0
+- PyTorch: 2.16.0
+- NLTK: 3.10.4
+- Joblib: 1.6.0
+- HTTPX: 0.29.0
+- Pytest: 9.2.0
+
+Refer to `requirements.txt` for the complete pinned dependency list.
+
+---
+
+## Project status
+
+This repository represents an educational end-to-end AI/ML customer-care prototype covering data preparation, machine learning, NLP, semantic retrieval, agent workflows, conversation memory, and REST API integration.
+
+All reported metrics are based on the project's synthetic datasets and documented evaluation procedures. They should not be interpreted as production performance guarantees.
