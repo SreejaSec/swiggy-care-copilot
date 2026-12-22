@@ -447,6 +447,12 @@ The project exposes its core functionality through a FastAPI application.
 | POST | `/triage` | Classifies a customer support ticket |
 | POST | `/ask` | Processes a customer message using the care agent |
 
+### API Documentation Preview
+
+The FastAPI application provides interactive documentation for testing the project's endpoints.
+
+![Swiggy Care Copilot API Documentation](screenshots/swiggy-care-copilot-api.png)
+
 ### Run the API
 
 Start the application from the project root:
