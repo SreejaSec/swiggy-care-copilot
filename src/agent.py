@@ -315,7 +315,7 @@ def run_agent(message, session):
         compensation = observations[1]
 
         order_summary = (
-            f"[MEMORY] Order {order_id}: delivered in "
+            f"[ORDER_DATA] Order {order_id}: delivered in "
             f"{details['actual_delivery_min']} minutes against a promised "
             f"{details['promised_eta_min']} minutes. "
             f"Delay: {details['delay_min']} minutes. "
@@ -324,7 +324,7 @@ def run_agent(message, session):
         )
 
         context_chunks.insert(0, {
-            "policy_id": "MEMORY",
+            "policy_id": "ORDER_DATA",
             "text": order_summary
         })
 

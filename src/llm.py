@@ -93,7 +93,7 @@ def mock_llm(prompt):
         return "No policy found for this question."
 
     first_chunk_match = re.search(
-        r"\[(P\d{2}|MEMORY)\]\s*(.*?)(?=\n\n\[(?:P\d{2}|MEMORY)\]|\Z)",
+        r"\[(P\d{2}|MEMORY|ORDER_DATA)\]\s*(.*?)(?=\n\n\[(?:P\d{2}|MEMORY|ORDER_DATA)\]|\Z)",
         context,
         flags=re.DOTALL
     )

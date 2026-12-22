@@ -164,11 +164,10 @@ The implementation is available in:
 - `src/memory.py`
 - `src/llm.py`
 
-The agent scenarios and memory tests can be executed using:
+The agent scenarios and memory-session checks are standalone validation scripts (not pytest-collected tests). Run them separately:
 
 ```powershell
-python -m pytest tests/test_agent_memory_session.py tests/test_agent_scenarios.py -v
-```
+python -c "import runpy; runpy.run_path('tests/test_agent_scenarios.py')"
 
 ### Part F: API and testing
 
