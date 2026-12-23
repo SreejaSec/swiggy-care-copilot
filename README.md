@@ -600,11 +600,9 @@ Human review should remain part of consequential refund and customer-care decisi
 
 ## Author
 
-**Sreeja Dokala**
+Dokala Sreeja
 
-M.Sc. Digital Forensics and Information Security
-
-GitHub: [SreejaSec](https://github.com/SreejaSec)
+GitHub Username: SreejaSec
 
 Project Repository: [swiggy-care-copilot](https://github.com/SreejaSec/swiggy-care-copilot)
 
